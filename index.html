@@ -78,6 +78,7 @@
 <header>
   <h1>Invest_suivi</h1>
   <div>
+    <span class="maj" id="sync"></span>
     <span class="maj" id="maj">Cours non chargés</span>
     <button id="btnActualiser" style="margin-left:8px">Actualiser les cours</button>
     <button id="btnParam" title="Paramètres">⚙ Paramètres</button>
@@ -227,11 +228,34 @@
     <div class="champ">
       <label for="cleApi">Clé API Twelve Data (cours des actions)</label>
       <input id="cleApi" type="text" autocomplete="off" spellcheck="false" placeholder="Collez votre clé ici">
-      <span class="aide">Gratuite : créez un compte sur <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--accent)">twelvedata.com</a>, puis copiez la clé affichée dans votre tableau de bord. La version gratuite couvre les actions et ETF américains (ex. ANT), pas les ETF européens. La clé reste dans ce navigateur et n'est pas incluse dans l'export.</span>
+      <span class="aide">Elle est synchronisée avec vos autres appareils si la synchronisation est activée. Gratuite : créez un compte sur <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--accent)">twelvedata.com</a>, puis copiez la clé affichée dans votre tableau de bord. La version gratuite couvre les actions et ETF américains (ex. ANT), pas les ETF européens. La clé n'est pas incluse dans l'export.</span>
     </div>
     <div class="dlg-actions">
-      <button type="button" id="annulerParam">Annuler</button>
-      <button type="submit" class="primary">Enregistrer</button>
+      <button type="button" id="annulerParam">Fermer</button>
+      <button type="submit" class="primary">Enregistrer la clé</button>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+    <h3>Synchronisation entre appareils</h3>
+    <div id="syncInactif">
+      <div class="champ">
+        <label for="sToken">Jeton GitHub (droit « gist » uniquement)</label>
+        <input id="sToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…">
+        <span class="aide">À créer sur <a href="https://github.com/settings/tokens/new?scopes=gist&description=Invest_suivi" target="_blank" rel="noopener" style="color:var(--accent)">github.com/settings/tokens/new</a> : cochez seulement « gist ». Utilisez le même jeton sur chaque appareil.</span>
+      </div>
+      <div class="champ">
+        <label for="sPhrase">Phrase secrète (chiffrement)</label>
+        <input id="sPhrase" type="password" autocomplete="new-password">
+        <span class="aide">Vos données sont chiffrées avec cette phrase avant d'être envoyées. Utilisez la même sur chaque appareil. Si vous l'oubliez, les données en ligne sont perdues (pensez à exporter une sauvegarde).</span>
+      </div>
+      <div class="msg" id="msgSync"></div>
+      <div class="dlg-actions"><button type="button" class="primary" id="btnActiverSync">Activer la synchronisation</button></div>
+    </div>
+    <div id="syncActif" hidden>
+      <p class="note" id="syncEtat"></p>
+      <div class="dlg-actions">
+        <button type="button" id="btnDesactiverSync">Désactiver sur cet appareil</button>
+        <button type="button" class="primary" id="btnSyncMaintenant">Synchroniser maintenant</button>
+      </div>
     </div>
   </form>
 </dialog>
@@ -332,11 +356,113 @@ function migrer(d) {
     if (def && def.symboles && symboles[k] === undefined && def.symboles[a.actif.nom.trim().toLowerCase()])
       symboles[k] = def.symboles[a.actif.nom.trim().toLowerCase()];
   });
-  return { achats, prix, interets: d.interets || {}, symboles };
+  return { achats, prix, interets: d.interets || {}, symboles, majLe: d.majLe || 0 };
 }
-function sauver() {
+// Enregistre localement ; "envoyer" = false quand les données viennent du nuage
+function sauver(envoyer = true) {
+  if (envoyer) donnees.majLe = Date.now();
   try { localStorage.setItem(CLE, JSON.stringify(donnees)); }
   catch (e) { alert("Impossible d'enregistrer dans ce navigateur. Pensez à exporter vos données."); }
+  if (envoyer) programmerEnvoi();
+}
+
+// ---------- Synchronisation (Gist GitHub privé, contenu chiffré) ----------
+const CLE_SYNC = "invest_suivi_sync";
+const FICHIER_GIST = "invest_suivi.json";
+const DESC_GIST = "Invest_suivi — données chiffrées";
+let minuteurEnvoi = null;
+const lireSync = () => { try { return JSON.parse(localStorage.getItem(CLE_SYNC)) || null; } catch (e) { return null; } };
+const ecrireSync = s => { try { s ? localStorage.setItem(CLE_SYNC, JSON.stringify(s)) : localStorage.removeItem(CLE_SYNC); } catch (e) {} };
+const etatSync = t => { $("sync").textContent = t ? "☁ " + t + " · " : ""; };
+
+function versB64(octets) {
+  let s = "";
+  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode.apply(null, octets.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const depuisB64 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+async function deriverCle(phrase, sel) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(phrase), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: 250000, hash: "SHA-256" }, base,
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function chiffrer(objet, phrase) {
+  const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const cle = await deriverCle(phrase, sel);
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cle, new TextEncoder().encode(JSON.stringify(objet)));
+  return JSON.stringify({ v: 1, sel: versB64(sel), iv: versB64(iv), donnees: versB64(new Uint8Array(c)) });
+}
+async function dechiffrer(texte, phrase) {
+  const e = JSON.parse(texte);
+  const cle = await deriverCle(phrase, depuisB64(e.sel));
+  try {
+    const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: depuisB64(e.iv) }, cle, depuisB64(e.donnees));
+    return JSON.parse(new TextDecoder().decode(clair));
+  } catch (err) { throw new Error("phrase secrète incorrecte"); }
+}
+
+async function github(token, chemin, options = {}) {
+  const r = await fetch("https://api.github.com" + chemin, {
+    ...options,
+    headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", ...(options.body ? { "Content-Type": "application/json" } : {}) }
+  });
+  if (r.status === 401) throw new Error("jeton GitHub refusé");
+  if (!r.ok) throw new Error("GitHub " + r.status);
+  return r.json();
+}
+async function trouverGist(token) {
+  for (let page = 1; page <= 10; page++) {
+    const liste = await github(token, `/gists?per_page=100&page=${page}`);
+    const g = liste.find(x => x.files && x.files[FICHIER_GIST]);
+    if (g) return g.id;
+    if (liste.length < 100) return null;
+  }
+  return null;
+}
+async function lireDistant(s) {
+  const g = await github(s.token, "/gists/" + s.gistId);
+  const f = g.files && g.files[FICHIER_GIST];
+  if (!f) return null;
+  const texte = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
+  return dechiffrer(texte, s.phrase);
+}
+const contenuAEnvoyer = () => ({ donnees, cleApi: lireCleApi() });
+async function envoyer(s) {
+  const contenu = await chiffrer(contenuAEnvoyer(), s.phrase);
+  await github(s.token, "/gists/" + s.gistId, { method: "PATCH", body: JSON.stringify({ files: { [FICHIER_GIST]: { content: contenu } } }) });
+}
+function appliquerDistant(d) {
+  donnees = migrer(d.donnees);
+  if (d.cleApi) { try { localStorage.setItem(CLE_API, d.cleApi); } catch (e) {} }
+  sauver(false);
+  fermerDetail();
+}
+const heure = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+function programmerEnvoi() {
+  const s = lireSync();
+  if (!s) return;
+  clearTimeout(minuteurEnvoi);
+  etatSync("envoi…");
+  minuteurEnvoi = setTimeout(async () => {
+    try { await envoyer(s); etatSync("synchronisé à " + heure()); }
+    catch (e) { etatSync("échec de l'envoi (" + e.message + ")"); }
+  }, 1500);
+}
+
+// Récupère la version en ligne si elle est plus récente, sinon envoie la version locale
+async function synchroniser() {
+  const s = lireSync();
+  if (!s) { etatSync(""); return; }
+  etatSync("synchronisation…");
+  try {
+    const d = await lireDistant(s);
+    if (d && (d.donnees.majLe || 0) > (donnees.majLe || 0)) { appliquerDistant(d); await actualiserCours(); }
+    else if (!d || (d.donnees.majLe || 0) < (donnees.majLe || 0)) await envoyer(s);
+    etatSync("synchronisé à " + heure());
+  } catch (e) {
+    etatSync("synchronisation impossible (" + e.message + ")");
+  }
 }
 const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const cleActif = a => a.categorie === "crypto" ? "crypto:" + a.coinId : a.categorie + ":" + a.nom.trim().toLowerCase();
@@ -828,14 +954,69 @@ $("formPrix").addEventListener("submit", e => {
 });
 
 // Paramètres
-$("btnParam").addEventListener("click", () => { $("cleApi").value = lireCleApi(); $("dlgParam").showModal(); });
+function afficherParamSync() {
+  const s = lireSync();
+  $("syncInactif").hidden = !!s;
+  $("syncActif").hidden = !s;
+  $("msgSync").textContent = "";
+  if (s) $("syncEtat").textContent = "Synchronisation active sur cet appareil. Chaque modification est envoyée automatiquement, et la dernière version est récupérée à l'ouverture du site.";
+}
+$("btnParam").addEventListener("click", () => { $("cleApi").value = lireCleApi(); afficherParamSync(); $("dlgParam").showModal(); });
 $("annulerParam").addEventListener("click", () => $("dlgParam").close());
 $("formParam").addEventListener("submit", e => {
   e.preventDefault();
   try { localStorage.setItem(CLE_API, $("cleApi").value.trim()); } catch (err) {}
+  sauver();  // pour transmettre la clé aux autres appareils
   $("dlgParam").close();
   actualiserCours();
 });
+
+$("btnActiverSync").addEventListener("click", async () => {
+  const token = $("sToken").value.trim(), phrase = $("sPhrase").value;
+  if (!token) { $("msgSync").textContent = "Collez votre jeton GitHub."; return; }
+  if (phrase.length < 8) { $("msgSync").textContent = "Choisissez une phrase secrète d'au moins 8 caractères."; return; }
+  if (!window.crypto || !crypto.subtle) { $("msgSync").textContent = "Le chiffrement n'est disponible que sur le site en ligne (https)."; return; }
+  $("btnActiverSync").disabled = true;
+  $("msgSync").textContent = "Connexion à GitHub…";
+  try {
+    let gistId = await trouverGist(token);
+    const s = { token, phrase, gistId };
+    if (gistId) {
+      const d = await lireDistant(s);   // vérifie aussi la phrase secrète
+      if (d) {
+        const dateEnLigne = d.donnees.majLe ? new Date(d.donnees.majLe).toLocaleString("fr-FR") : "inconnue";
+        const garderEnLigne = !donnees.achats.length || confirm(
+          `Des données existent déjà en ligne (dernière modification : ${dateEnLigne}).\n\n` +
+          `OK : utiliser les données en ligne (celles de cet appareil seront remplacées).\n` +
+          `Annuler : garder les données de cet appareil et remplacer celles en ligne.`);
+        ecrireSync(s);
+        if (garderEnLigne) { appliquerDistant(d); await actualiserCours(); }
+        else { await envoyer(s); }
+      } else { ecrireSync(s); await envoyer(s); }
+    } else {
+      const g = await github(token, "/gists", { method: "POST", body: JSON.stringify({
+        description: DESC_GIST, public: false,
+        files: { [FICHIER_GIST]: { content: await chiffrer(contenuAEnvoyer(), phrase) } } }) });
+      s.gistId = g.id;
+      ecrireSync(s);
+    }
+    $("sToken").value = ""; $("sPhrase").value = "";
+    etatSync("synchronisé à " + heure());
+    afficherParamSync();
+    $("cleApi").value = lireCleApi();
+  } catch (e) {
+    $("msgSync").textContent = "Échec : " + e.message + ".";
+  } finally { $("btnActiverSync").disabled = false; }
+});
+$("btnDesactiverSync").addEventListener("click", () => {
+  if (!confirm("Désactiver la synchronisation sur cet appareil ? Les données restent dans ce navigateur et en ligne.")) return;
+  ecrireSync(null);
+  etatSync("");
+  afficherParamSync();
+});
+$("btnSyncMaintenant").addEventListener("click", synchroniser);
+// Récupère les modifications faites ailleurs quand on revient sur l'onglet
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && lireSync()) synchroniser(); });
 
 // Symbole boursier d'un actif
 $("btnSymbole").addEventListener("click", () => {
@@ -904,7 +1085,7 @@ $("fichierImport").addEventListener("change", async e => {
 // ---------- Démarrage ----------
 donnees = charger();
 afficher();
-actualiserCours();
+actualiserCours().then(synchroniser);
 </script>
 </body>
 </html>

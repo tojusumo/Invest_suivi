@@ -55,3 +55,8 @@ Affichage : thème sombre ; la liste est regroupée par catégorie, avec un sous
 - Enveloppes : PEA, compte-titres, assurance-vie
 - Ventes et dividendes
 - Synchronisation entre appareils
+
+### 6. Synchronisation entre appareils (v0.3)
+- Les données (et la clé API) sont chiffrées dans le navigateur (AES-256-GCM, clé tirée d'une phrase secrète) puis stockées dans un Gist GitHub privé du compte.
+- Chaque appareil a besoin du même jeton GitHub (droit « gist » uniquement) et de la même phrase secrète, saisis une fois dans ⚙ Paramètres.
+- Chaque modification est envoyée automatiquement. La dernière version est récupérée à l'ouverture du site et au retour sur l'onglet. En cas de conflit, la modification la plus récente l'emporte.
