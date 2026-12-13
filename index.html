@@ -3,14 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Invest_suivi</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root {
-    --bg: #f5f6f8; --card: #ffffff; --text: #1c2230; --muted: #6b7385;
-    --border: #e3e6ec; --accent: #2457d6; --up: #128a4a; --down: #c62f2f;
+    color-scheme: dark;
+    --bg: #0e131d; --card: #161d2b; --card2: #1b2334; --text: #e6e9f0; --muted: #8d96ab;
+    --border: #263047; --accent: #5b8cff; --up: #3ecf7a; --down: #ff6b6b;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
   header { background: var(--card); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   header h1 { font-size: 20px; margin: 0; }
@@ -21,35 +24,43 @@
   .card .label { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
   .card .value { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .card .sub { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .card .sub.muted { color: var(--muted); }
   .up { color: var(--up); } .down { color: var(--down); }
   .actions { display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
-  button { font: inherit; border-radius: 8px; border: 1px solid var(--border); background: var(--card); padding: 9px 14px; cursor: pointer; }
+  button { font: inherit; color: var(--text); border-radius: 8px; border: 1px solid var(--border); background: var(--card2); padding: 9px 14px; cursor: pointer; }
+  button:hover { border-color: #3a4766; }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button.danger { color: var(--down); border-color: #efc4c4; }
-  button:disabled { opacity: .5; cursor: default; }
+  button.danger { color: var(--down); border-color: #5a2b33; }
+  button:disabled { opacity: .45; cursor: default; }
   table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   th, td { padding: 11px 14px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-  th { font-size: 13px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--card2); }
   th:first-child, td:first-child { text-align: left; }
   tr:last-child td { border-bottom: none; }
+  tr.cat td { background: var(--card2); font-weight: 650; font-size: 14px; }
+  tr.cat td:first-child { text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-size: 12px; }
+  td.indent { padding-left: 26px; }
   .lien { background: none; border: none; padding: 0; color: var(--accent); font-weight: 600; cursor: pointer; text-align: left; }
   .tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 6px; font-weight: 400; }
-  .vide { text-align: center; color: var(--muted); padding: 32px; }
+  .vide { text-align: center !important; color: var(--muted); padding: 32px; }
   #detail { margin-top: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
   #detail h2 { margin: 0 0 4px; font-size: 18px; }
   .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .detail-head .btns { display: flex; gap: 8px; flex-wrap: wrap; }
   .chart-box { position: relative; height: 320px; }
   .note { color: var(--muted); font-size: 13px; margin-top: 8px; }
   #detail table { margin-top: 16px; }
-  dialog { border: none; border-radius: 12px; padding: 0; width: min(460px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
-  dialog::backdrop { background: rgba(20,24,35,.45); }
+  .petit { padding: 2px 8px; font-size: 13px; color: var(--down); }
+  dialog { border: 1px solid var(--border); border-radius: 12px; padding: 0; width: min(480px, 94vw); background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
   .dlg { padding: 20px; }
   .dlg h3 { margin: 0 0 14px; }
   .champ { margin-bottom: 12px; display: flex; flex-direction: column; gap: 5px; }
   .champ label { font-size: 13px; color: var(--muted); }
-  .champ input, .champ select { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; }
+  .champ input, .champ select { font: inherit; color: var(--text); background: var(--bg); padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; }
+  .champ .aide { font-size: 12px; color: var(--muted); }
   .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-  .liste-suppr { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .liste-suppr { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
   .liste-suppr label { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
   .liste-suppr label:last-child { border-bottom: none; }
   footer { max-width: 1100px; margin: 0 auto; padding: 8px 24px 32px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 13px; }
@@ -59,6 +70,7 @@
     .masquer-mobile { display: none; }
     main { padding: 14px; }
     th, td { padding: 9px 8px; font-size: 14px; }
+    td.indent { padding-left: 14px; }
   }
 </style>
 </head>
@@ -73,10 +85,10 @@
 
 <main>
   <section class="cards">
-    <div class="card"><div class="label">Total investi</div><div class="value" id="kInvesti">–</div></div>
+    <div class="card"><div class="label">Total investi</div><div class="value" id="kInvesti">–</div><div class="sub muted" id="kInvestiSub"></div></div>
     <div class="card"><div class="label">Valeur actuelle</div><div class="value" id="kValeur">–</div></div>
     <div class="card"><div class="label">+/- du jour</div><div class="value" id="kJour">–</div><div class="sub" id="kJourPct"></div></div>
-    <div class="card"><div class="label">+/- depuis l'achat</div><div class="value" id="kTotal">–</div><div class="sub" id="kTotalPct"></div></div>
+    <div class="card"><div class="label">+/- depuis l'achat</div><div class="value" id="kTotal">–</div><div class="sub" id="kTotalPct"></div><div class="sub muted" id="kAbond"></div></div>
   </section>
 
   <div class="actions">
@@ -104,16 +116,17 @@
         <h2 id="dTitre"></h2>
         <div class="note" id="dResume"></div>
       </div>
-      <div>
+      <div class="btns">
         <button id="btnPrix" hidden>Mettre à jour le prix</button>
+        <button id="btnInterets" hidden>Ajouter les intérêts au 31/12</button>
         <button id="btnFermer">Fermer</button>
       </div>
     </div>
     <div class="chart-box"><canvas id="graph"></canvas></div>
     <div class="note" id="dNote"></div>
     <table>
-      <thead><tr><th>Date d'achat</th><th>Quantité</th><th>Montant</th><th>Prix unitaire</th></tr></thead>
-      <tbody id="dAchats"></tbody>
+      <thead id="dEntete"></thead>
+      <tbody id="dLignes"></tbody>
     </table>
   </section>
 </main>
@@ -131,31 +144,35 @@
     <h3>Ajouter un investissement</h3>
     <div class="champ">
       <label for="fCategorie">Catégorie</label>
-      <select id="fCategorie">
-        <option value="crypto">Crypto (cours automatique)</option>
-        <option value="manuel">Autre : action, ETF, fonds, PEA… (prix saisi à la main)</option>
-      </select>
+      <select id="fCategorie"></select>
     </div>
     <div class="champ" id="blocCrypto">
-      <label for="fRecherche">Rechercher la crypto (ex. Solana, Bitcoin)</label>
-      <input id="fRecherche" type="text" autocomplete="off" placeholder="Tapez au moins 2 lettres">
-      <select id="fCrypto"><option value="">— Aucun résultat —</option></select>
+      <label for="fCrypto">Crypto</label>
+      <select id="fCrypto"></select>
+      <input id="fRecherche" type="text" autocomplete="off" placeholder="Autre crypto ? Tapez son nom (ex. Ethereum)">
     </div>
-    <div class="champ" id="blocManuel" hidden>
-      <label for="fNom">Nom de l'investissement</label>
-      <input id="fNom" type="text" placeholder="ex. Plan d'actions, ETF MSCI World…">
+    <div class="champ" id="blocNom" hidden>
+      <label for="fNom" id="lblNom">Nom</label>
+      <input id="fNom" type="text" list="listeNoms" autocomplete="off">
+      <datalist id="listeNoms"></datalist>
+      <span class="aide">Choisissez dans la liste ou tapez un nouveau nom.</span>
     </div>
     <div class="champ">
-      <label for="fDate">Date d'achat</label>
+      <label for="fDate" id="lblDate">Date d'achat</label>
       <input id="fDate" type="date" required>
     </div>
-    <div class="champ">
-      <label for="fQte">Quantité</label>
-      <input id="fQte" type="number" step="any" min="0" required>
+    <div class="champ" id="blocQte">
+      <label for="fQte" id="lblQte">Quantité</label>
+      <input id="fQte" type="number" step="any" min="0">
     </div>
     <div class="champ">
-      <label for="fMontant">Montant payé (€)</label>
+      <label for="fMontant" id="lblMontant">Montant payé (€)</label>
       <input id="fMontant" type="number" step="any" min="0" required>
+    </div>
+    <div class="champ" id="blocAbond" hidden>
+      <label for="fAbond">Abondement de l'employeur (€)</label>
+      <input id="fAbond" type="number" step="any" min="0" value="0">
+      <span class="aide">La quantité doit correspondre à toutes les parts reçues (versement + abondement).</span>
     </div>
     <div class="msg" id="msgAjout"></div>
     <div class="dlg-actions">
@@ -186,7 +203,7 @@
       <input id="pDate" type="date" required>
     </div>
     <div class="champ">
-      <label for="pPrix">Prix unitaire (€)</label>
+      <label for="pPrix">Prix d'une part (€)</label>
       <input id="pPrix" type="number" step="any" min="0" required>
     </div>
     <div class="dlg-actions">
@@ -196,10 +213,46 @@
   </form>
 </dialog>
 
+<!-- Intérêts -->
+<dialog id="dlgInterets">
+  <form class="dlg" id="formInterets" method="dialog">
+    <h3>Intérêts au 31 décembre</h3>
+    <div class="champ">
+      <label for="iAnnee">Année</label>
+      <input id="iAnnee" type="number" min="1990" max="2100" step="1" required>
+    </div>
+    <div class="champ">
+      <label for="iMontant">Intérêts gagnés (€)</label>
+      <input id="iMontant" type="number" step="any" min="0" required>
+      <span class="aide">Si vous saisissez à nouveau la même année, le montant est remplacé.</span>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" id="annulerInterets">Annuler</button>
+      <button type="submit" class="primary">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 "use strict";
 const CLE = "invest_suivi_v0";
 const API = "https://api.coingecko.com/api/v3";
+
+// Catégories : mode "crypto" (cours auto), "prix" (prix saisi à la main), "banque" (dépôts + intérêts)
+const CATS = {
+  crypto: { nom: "Crypto", mode: "crypto" },
+  etf:    { nom: "ETF", mode: "prix", noms: ["MSCI World Swap PEA EUR (Trade Republic)"] },
+  action: { nom: "Actions", mode: "prix", noms: ["Anthropic"] },
+  pee:    { nom: "PEE", mode: "prix", noms: ["Vinci"], abondement: true },
+  banque: { nom: "Banque", mode: "banque", noms: ["Livret A", "Livret Jeune Mozaïc"] },
+  autre:  { nom: "Autre", mode: "prix", noms: [] }
+};
+const CRYPTO_FAVORIS = [
+  { id: "bitcoin", nom: "Bitcoin", symbole: "btc" },
+  { id: "solana", nom: "Solana", symbole: "sol" },
+  { id: "dogecoin", nom: "Dogecoin", symbole: "doge" }
+];
+
 const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const nb = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 8 });
 const pct = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
@@ -207,36 +260,48 @@ const $ = id => document.getElementById(id);
 
 // ---------- Données ----------
 let donnees = charger();
-let cours = {};        // id CoinGecko -> { eur, var24 }
+let cours = {};
 let actifOuvert = null;
 let graphique = null;
 
 function charger() {
-  try {
-    const d = JSON.parse(localStorage.getItem(CLE));
-    if (d && Array.isArray(d.achats)) return { achats: d.achats, prix: d.prix || {} };
-  } catch (e) {}
-  return { achats: [], prix: {} };
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(CLE)); } catch (e) {}
+  return migrer(d);
+}
+// Accepte aussi le format de la première version
+function migrer(d) {
+  if (!d || !Array.isArray(d.achats)) return { achats: [], prix: {}, interets: {} };
+  const prix = {};
+  Object.entries(d.prix || {}).forEach(([k, v]) => { prix[k.startsWith("m:") ? "autre:" + k.slice(2) : k] = v; });
+  const achats = d.achats.map(a => {
+    const actif = { ...a.actif };
+    if (!actif.categorie) actif.categorie = actif.type === "crypto" ? "crypto" : "autre";
+    delete actif.type;
+    return { ...a, actif };
+  });
+  return { achats, prix, interets: d.interets || {} };
 }
 function sauver() {
   try { localStorage.setItem(CLE, JSON.stringify(donnees)); }
   catch (e) { alert("Impossible d'enregistrer dans ce navigateur. Pensez à exporter vos données."); }
 }
 const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const cleActif = a => a.type === "crypto" ? "c:" + a.coinId : "m:" + a.nom.trim().toLowerCase();
+const cleActif = a => a.categorie === "crypto" ? "crypto:" + a.coinId : a.categorie + ":" + a.nom.trim().toLowerCase();
 const signe = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const plus = v => (v > 0 ? "+" : "") + eur.format(v);
+const dateFr = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR");
 const echapper = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const modeDe = a => (CATS[a.categorie] || CATS.autre).mode;
 
-// Points de prix d'un actif « manuel » : prix d'achat + prix saisis, triés par date
-function seriePrixManuel(cle, achats) {
-  const pts = achats.map(a => ({ date: a.date, prix: a.montant / a.quantite }));
+// Prix d'une part pour les actifs à prix manuel : prix d'achat + prix saisis, triés par date
+function seriePrix(cle, achats) {
+  const pts = achats.map(a => ({ date: a.date, prix: (a.montant + (a.abondement || 0)) / a.quantite }));
   (donnees.prix[cle] || []).forEach(p => pts.push({ date: p.date, prix: p.prix }));
   pts.sort((x, y) => x.date.localeCompare(y.date));
   return pts;
 }
 
-// Regroupe les achats par actif et calcule les indicateurs
 function calculerActifs() {
   const groupes = {};
   donnees.achats.forEach(a => {
@@ -244,31 +309,45 @@ function calculerActifs() {
     (groupes[k] = groupes[k] || { cle: k, actif: a.actif, achats: [] }).achats.push(a);
   });
   return Object.values(groupes).map(g => {
+    g.mode = modeDe(g.actif);
     g.achats.sort((x, y) => x.date.localeCompare(y.date));
-    g.quantite = g.achats.reduce((s, a) => s + a.quantite, 0);
+    g.quantite = g.achats.reduce((s, a) => s + (a.quantite || 0), 0);
     g.investi = g.achats.reduce((s, a) => s + a.montant, 0);
-    g.prix = null; g.varJour = 0;
-    if (g.actif.type === "crypto") {
+    g.abondement = g.achats.reduce((s, a) => s + (a.abondement || 0), 0);
+    g.interets = 0;
+    g.valeur = null; g.varJour = 0;
+    if (g.mode === "crypto") {
       const c = cours[g.actif.coinId];
       if (c) {
-        g.prix = c.eur;
-        const valeur = g.quantite * c.eur;
-        g.varJour = c.var24 != null ? valeur - valeur / (1 + c.var24 / 100) : 0;
+        g.valeur = g.quantite * c.eur;
+        g.varJour = c.var24 != null ? g.valeur - g.valeur / (1 + c.var24 / 100) : 0;
       }
-    } else {
-      const pts = seriePrixManuel(g.cle, g.achats);
+    } else if (g.mode === "prix") {
+      const pts = seriePrix(g.cle, g.achats);
       const dernier = pts[pts.length - 1];
-      g.prix = dernier.prix;
+      g.valeur = g.quantite * dernier.prix;
       const avant = pts.filter(p => p.date < aujourdhui()).pop();
       if (dernier.date === aujourdhui() && avant) g.varJour = g.quantite * (dernier.prix - avant.prix);
+    } else {
+      g.interets = (donnees.interets[g.cle] || []).reduce((s, i) => s + i.montant, 0);
+      g.valeur = g.investi + g.interets;
     }
-    g.valeur = g.prix != null ? g.quantite * g.prix : null;
     g.varTotal = g.valeur != null ? g.valeur - g.investi : null;
     return g;
   }).sort((a, b) => (b.valeur ?? b.investi) - (a.valeur ?? a.investi));
 }
 
 // ---------- Affichage ----------
+function cellulesChiffres(investi, valeur, jour, total, quantite) {
+  const connu = valeur != null;
+  return `
+    <td class="masquer-mobile">${quantite}</td>
+    <td class="masquer-mobile">${eur.format(investi)}</td>
+    <td>${connu ? eur.format(valeur) : "…"}</td>
+    <td class="${signe(jour)}">${connu ? plus(jour) : "…"}</td>
+    <td class="${signe(total)}">${connu ? plus(total) + (investi > 0 ? "<br><small>" + pct.format(total / investi) + "</small>" : "") : "…"}</td>`;
+}
+
 function afficher() {
   const actifs = calculerActifs();
   const investi = actifs.reduce((s, g) => s + g.investi, 0);
@@ -277,8 +356,11 @@ function afficher() {
   const investiConnu = connus.reduce((s, g) => s + g.investi, 0);
   const jour = connus.reduce((s, g) => s + g.varJour, 0);
   const total = valeur - investiConnu;
+  const abond = actifs.reduce((s, g) => s + g.abondement, 0);
+  const interets = actifs.reduce((s, g) => s + g.interets, 0);
 
   $("kInvesti").textContent = eur.format(investi);
+  $("kInvestiSub").textContent = actifs.length ? `${actifs.length} investissement${actifs.length > 1 ? "s" : ""}` : "";
   $("kValeur").textContent = connus.length ? eur.format(valeur) : "–";
   $("kJour").textContent = connus.length ? plus(jour) : "–";
   $("kJour").className = "value " + signe(jour);
@@ -288,21 +370,33 @@ function afficher() {
   $("kTotal").className = "value " + signe(total);
   $("kTotalPct").textContent = investiConnu > 0 ? pct.format(total / investiConnu) : "";
   $("kTotalPct").className = "sub " + signe(total);
+  const details = [];
+  if (abond > 0) details.push("dont abondement " + eur.format(abond));
+  if (interets > 0) details.push("dont intérêts " + eur.format(interets));
+  $("kAbond").textContent = details.join(" · ");
 
   const tb = $("liste");
   if (!actifs.length) {
     tb.innerHTML = '<tr><td colspan="6" class="vide">Aucun investissement. Cliquez sur « Ajouter un investissement » pour commencer.</td></tr>';
   } else {
-    tb.innerHTML = actifs.map(g => `
-      <tr>
-        <td><button class="lien" data-cle="${echapper(g.cle)}">${echapper(g.actif.nom)}</button>
-          <span class="tag">${g.actif.type === "crypto" ? echapper((g.actif.symbole || "").toUpperCase() || "Crypto") : "Manuel"}</span></td>
-        <td class="masquer-mobile">${nb.format(g.quantite)}</td>
-        <td class="masquer-mobile">${eur.format(g.investi)}</td>
-        <td>${g.valeur != null ? eur.format(g.valeur) : "…"}</td>
-        <td class="${signe(g.varJour)}">${g.valeur != null ? plus(g.varJour) : "…"}</td>
-        <td class="${signe(g.varTotal)}">${g.varTotal != null ? plus(g.varTotal) + "<br><small>" + pct.format(g.varTotal / g.investi) + "</small>" : "…"}</td>
-      </tr>`).join("");
+    let html = "";
+    Object.entries(CATS).forEach(([cat, def]) => {
+      const liste = actifs.filter(g => g.actif.categorie === cat);
+      if (!liste.length) return;
+      const ok = liste.filter(g => g.valeur != null);
+      const cInv = ok.reduce((s, g) => s + g.investi, 0);
+      const cVal = ok.length ? ok.reduce((s, g) => s + g.valeur, 0) : null;
+      const cJour = ok.reduce((s, g) => s + g.varJour, 0);
+      html += `<tr class="cat"><td>${def.nom}</td>${cellulesChiffres(liste.reduce((s, g) => s + g.investi, 0), cVal, cJour, cVal != null ? cVal - cInv : null, "")}</tr>`;
+      liste.forEach(g => {
+        const tag = g.mode === "crypto" ? (g.actif.symbole || "").toUpperCase() : "";
+        html += `<tr>
+          <td class="indent"><button class="lien" data-cle="${echapper(g.cle)}">${echapper(g.actif.nom)}</button>${tag ? `<span class="tag">${echapper(tag)}</span>` : ""}</td>
+          ${cellulesChiffres(g.investi, g.valeur, g.varJour, g.varTotal, g.mode === "banque" ? "–" : nb.format(g.quantite))}
+        </tr>`;
+      });
+    });
+    tb.innerHTML = html;
   }
   $("btnSupprimer").disabled = !donnees.achats.length;
   if (actifOuvert) {
@@ -318,7 +412,7 @@ $("liste").addEventListener("click", e => {
 
 // ---------- Cours crypto ----------
 async function actualiserCours() {
-  const ids = [...new Set(donnees.achats.filter(a => a.actif.type === "crypto").map(a => a.actif.coinId))];
+  const ids = [...new Set(donnees.achats.filter(a => a.actif.categorie === "crypto").map(a => a.actif.coinId))];
   if (!ids.length) { $("maj").textContent = ""; afficher(); return; }
   $("maj").textContent = "Chargement des cours…";
   try {
@@ -326,7 +420,7 @@ async function actualiserCours() {
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     ids.forEach(id => { if (j[id]) cours[id] = { eur: j[id].eur, var24: j[id].eur_24h_change }; });
-    $("maj").textContent = "Cours mis à jour à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    $("maj").textContent = "Cours crypto mis à jour à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   } catch (e) {
     $("maj").textContent = "Cours indisponibles (réessayez dans une minute)";
   }
@@ -335,149 +429,226 @@ async function actualiserCours() {
 $("btnActualiser").addEventListener("click", actualiserCours);
 
 // ---------- Ajout ----------
+$("fCategorie").innerHTML = Object.entries(CATS).map(([k, d]) => `<option value="${k}">${d.nom}</option>`).join("");
+
+function optionsCrypto(resultats) {
+  const opt = c => `<option value="${echapper(c.id)}" data-nom="${echapper(c.nom)}" data-symbole="${echapper(c.symbole)}">${echapper(c.nom)} (${echapper(c.symbole.toUpperCase())})</option>`;
+  // Favoris + cryptos déjà dans le portefeuille
+  const dejaLa = [];
+  donnees.achats.forEach(a => {
+    if (a.actif.categorie === "crypto" && !CRYPTO_FAVORIS.some(f => f.id === a.actif.coinId) && !dejaLa.some(c => c.id === a.actif.coinId))
+      dejaLa.push({ id: a.actif.coinId, nom: a.actif.nom, symbole: a.actif.symbole || "" });
+  });
+  let html = `<optgroup label="Favoris">${CRYPTO_FAVORIS.concat(dejaLa).map(opt).join("")}</optgroup>`;
+  if (resultats) html = `<optgroup label="Résultats de recherche">${resultats.length ? resultats.map(opt).join("") : '<option value="">Aucun résultat</option>'}</optgroup>` + html;
+  $("fCrypto").innerHTML = html;
+}
+
+function basculerCategorie() {
+  const cat = $("fCategorie").value, def = CATS[cat];
+  $("blocCrypto").hidden = def.mode !== "crypto";
+  $("blocNom").hidden = def.mode === "crypto";
+  $("blocQte").hidden = def.mode === "banque";
+  $("blocAbond").hidden = !def.abondement;
+  $("lblNom").textContent = def.mode === "banque" ? "Livret / compte" : "Nom";
+  $("lblDate").textContent = def.mode === "banque" ? "Date du dépôt" : "Date d'achat";
+  $("lblMontant").textContent = def.mode === "banque" ? "Montant déposé (€)" : def.abondement ? "Montant versé par vous (€)" : "Montant payé (€)";
+  $("lblQte").textContent = def.abondement ? "Nombre de parts reçues" : "Quantité";
+  // Noms proposés : suggestions + noms déjà utilisés dans la catégorie
+  const noms = new Set(def.noms || []);
+  donnees.achats.forEach(a => { if (a.actif.categorie === cat) noms.add(a.actif.nom); });
+  $("listeNoms").innerHTML = [...noms].map(n => `<option value="${echapper(n)}">`).join("");
+  $("fNom").placeholder = (def.noms && def.noms[0]) ? "ex. " + def.noms[0] : "Nom de l'investissement";
+  $("msgAjout").textContent = "";
+}
+
 let minuteur = null;
 $("btnAjouter").addEventListener("click", () => {
   $("formAjout").reset();
   $("fDate").value = aujourdhui();
-  $("fCrypto").innerHTML = '<option value="">— Aucun résultat —</option>';
-  $("msgAjout").textContent = "";
+  $("fAbond").value = "0";
+  optionsCrypto(null);
   basculerCategorie();
   $("dlgAjout").showModal();
 });
 $("annulerAjout").addEventListener("click", () => $("dlgAjout").close());
 $("fCategorie").addEventListener("change", basculerCategorie);
-function basculerCategorie() {
-  const crypto = $("fCategorie").value === "crypto";
-  $("blocCrypto").hidden = !crypto;
-  $("blocManuel").hidden = crypto;
-}
 $("fRecherche").addEventListener("input", () => {
   clearTimeout(minuteur);
   const q = $("fRecherche").value.trim();
-  if (q.length < 2) return;
+  if (q.length < 2) { optionsCrypto(null); return; }
   minuteur = setTimeout(async () => {
-    $("fCrypto").innerHTML = "<option value=''>Recherche…</option>";
     try {
       const r = await fetch(`${API}/search?query=${encodeURIComponent(q)}`);
       const j = await r.json();
-      const coins = (j.coins || []).slice(0, 15);
-      $("fCrypto").innerHTML = coins.length
-        ? coins.map(c => `<option value="${echapper(c.id)}" data-nom="${echapper(c.name)}" data-symbole="${echapper(c.symbol)}">${echapper(c.name)} (${echapper(c.symbol)})</option>`).join("")
-        : '<option value="">— Aucun résultat —</option>';
+      optionsCrypto((j.coins || []).slice(0, 15).map(c => ({ id: c.id, nom: c.name, symbole: c.symbol || "" })));
     } catch (e) {
-      $("fCrypto").innerHTML = '<option value="">Recherche impossible pour le moment</option>';
+      $("msgAjout").textContent = "Recherche impossible pour le moment.";
     }
   }, 400);
 });
+
 $("formAjout").addEventListener("submit", e => {
   e.preventDefault();
-  const quantite = parseFloat($("fQte").value), montant = parseFloat($("fMontant").value), date = $("fDate").value;
+  const cat = $("fCategorie").value, def = CATS[cat];
+  const date = $("fDate").value, montant = parseFloat($("fMontant").value);
+  const quantite = parseFloat($("fQte").value), abondement = parseFloat($("fAbond").value) || 0;
   let actif;
-  if ($("fCategorie").value === "crypto") {
+  if (def.mode === "crypto") {
     const o = $("fCrypto").selectedOptions[0];
-    if (!o || !o.value) { $("msgAjout").textContent = "Choisissez une crypto dans la liste."; return; }
-    actif = { type: "crypto", coinId: o.value, nom: o.dataset.nom, symbole: o.dataset.symbole };
+    if (!o || !o.value) { $("msgAjout").textContent = "Choisissez une crypto."; return; }
+    actif = { categorie: cat, coinId: o.value, nom: o.dataset.nom, symbole: o.dataset.symbole };
   } else {
-    const nom = $("fNom").value.trim();
-    if (!nom) { $("msgAjout").textContent = "Indiquez un nom."; return; }
-    actif = { type: "manuel", nom };
+    const saisi = $("fNom").value.trim();
+    if (!saisi) { $("msgAjout").textContent = "Indiquez un nom."; return; }
+    // Réutilise l'écriture exacte d'un nom déjà existant
+    const existant = donnees.achats.find(a => a.actif.categorie === cat && a.actif.nom.trim().toLowerCase() === saisi.toLowerCase());
+    actif = { categorie: cat, nom: existant ? existant.actif.nom : saisi };
   }
-  if (!date || !(quantite > 0) || !(montant > 0)) { $("msgAjout").textContent = "Date, quantité et montant doivent être renseignés (supérieurs à 0)."; return; }
-  if (date > aujourdhui()) { $("msgAjout").textContent = "La date d'achat ne peut pas être dans le futur."; return; }
-  donnees.achats.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), actif, date, quantite, montant });
+  if (!date) { $("msgAjout").textContent = "Indiquez la date."; return; }
+  if (date > aujourdhui()) { $("msgAjout").textContent = "La date ne peut pas être dans le futur."; return; }
+  if (!(montant > 0)) { $("msgAjout").textContent = "Le montant doit être supérieur à 0."; return; }
+  if (def.mode !== "banque" && !(quantite > 0)) { $("msgAjout").textContent = "La quantité doit être supérieure à 0."; return; }
+  const achat = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), actif, date, montant };
+  if (def.mode !== "banque") achat.quantite = quantite;
+  if (def.abondement) achat.abondement = abondement;
+  donnees.achats.push(achat);
   sauver();
   $("dlgAjout").close();
-  if (actif.type === "crypto" && !cours[actif.coinId]) actualiserCours(); else afficher();
+  if (def.mode === "crypto" && !cours[actif.coinId]) actualiserCours(); else afficher();
 });
 
 // ---------- Suppression ----------
 $("btnSupprimer").addEventListener("click", () => {
-  const achats = [...donnees.achats].sort((a, b) => a.actif.nom.localeCompare(b.actif.nom) || a.date.localeCompare(b.date));
-  $("listeSuppr").innerHTML = achats.map(a => `
-    <label><input type="checkbox" value="${a.id}">
-      <span><strong>${echapper(a.actif.nom)}</strong> — ${new Date(a.date).toLocaleDateString("fr-FR")} — ${nb.format(a.quantite)} pour ${eur.format(a.montant)}</span></label>`).join("");
+  const ordre = Object.keys(CATS);
+  const achats = [...donnees.achats].sort((a, b) =>
+    ordre.indexOf(a.actif.categorie) - ordre.indexOf(b.actif.categorie) || a.actif.nom.localeCompare(b.actif.nom) || a.date.localeCompare(b.date));
+  $("listeSuppr").innerHTML = achats.map(a => {
+    const qte = a.quantite != null ? `${nb.format(a.quantite)} pour ` : "";
+    return `<label><input type="checkbox" value="${a.id}">
+      <span><strong>${echapper(a.actif.nom)}</strong> <span class="tag">${CATS[a.actif.categorie].nom}</span><br>
+      <small>${dateFr(a.date)} — ${qte}${eur.format(a.montant)}</small></span></label>`;
+  }).join("");
   $("dlgSuppr").showModal();
 });
 $("annulerSuppr").addEventListener("click", () => $("dlgSuppr").close());
 $("validerSuppr").addEventListener("click", () => {
   const ids = [...$("listeSuppr").querySelectorAll("input:checked")].map(i => i.value);
   if (!ids.length) return;
-  if (!confirm(`Supprimer ${ids.length} achat(s) ? Cette action est définitive.`)) return;
+  if (!confirm(`Supprimer ${ids.length} ligne(s) ? Cette action est définitive.`)) return;
   donnees.achats = donnees.achats.filter(a => !ids.includes(a.id));
   const restants = new Set(donnees.achats.map(a => cleActif(a.actif)));
-  Object.keys(donnees.prix).forEach(k => { if (!restants.has(k)) delete donnees.prix[k]; });
+  ["prix", "interets"].forEach(t => Object.keys(donnees[t]).forEach(k => { if (!restants.has(k)) delete donnees[t][k]; }));
   sauver();
   $("dlgSuppr").close();
   afficher();
 });
 
 // ---------- Détail et courbe ----------
-function trouverActif(cle) { return calculerActifs().find(g => g.cle === cle); }
-
 function afficherResume(g) {
   $("dTitre").textContent = g.actif.nom;
-  $("dResume").innerHTML = `${nb.format(g.quantite)} unités · investi ${eur.format(g.investi)}` +
-    (g.valeur != null ? ` · valeur ${eur.format(g.valeur)} · <span class="${signe(g.varTotal)}">${plus(g.varTotal)}</span>` : "");
-  $("dAchats").innerHTML = g.achats.map(a => `
-    <tr><td>${new Date(a.date).toLocaleDateString("fr-FR")}</td><td>${nb.format(a.quantite)}</td>
-    <td>${eur.format(a.montant)}</td><td>${eur.format(a.montant / a.quantite)}</td></tr>`).join("");
-  $("btnPrix").hidden = g.actif.type !== "manuel";
+  let r = `${CATS[g.actif.categorie].nom}`;
+  if (g.mode !== "banque") r += ` · ${nb.format(g.quantite)} ${g.actif.categorie === "pee" ? "parts" : "unités"}`;
+  r += ` · ${g.mode === "banque" ? "déposé" : "investi"} ${eur.format(g.investi)}`;
+  if (g.abondement > 0) r += ` · abondement ${eur.format(g.abondement)}`;
+  if (g.interets > 0) r += ` · intérêts ${eur.format(g.interets)}`;
+  if (g.valeur != null) r += ` · valeur ${eur.format(g.valeur)} · <span class="${signe(g.varTotal)}">${plus(g.varTotal)}</span>`;
+  $("dResume").innerHTML = r;
+  $("btnPrix").hidden = g.mode !== "prix";
+  $("btnInterets").hidden = g.mode !== "banque";
+
+  if (g.mode === "banque") {
+    $("dEntete").innerHTML = "<tr><th>Date</th><th>Opération</th><th>Montant</th><th></th></tr>";
+    const lignes = g.achats.map(a => ({ date: a.date, op: "Dépôt", montant: a.montant }))
+      .concat((donnees.interets[g.cle] || []).map(i => ({ date: i.annee + "-12-31", op: "Intérêts " + i.annee, montant: i.montant, annee: i.annee })))
+      .sort((x, y) => x.date.localeCompare(y.date));
+    $("dLignes").innerHTML = lignes.map(l => `<tr><td>${dateFr(l.date)}</td><td>${l.op}</td><td>${eur.format(l.montant)}</td>
+      <td>${l.annee ? `<button class="petit" data-suppr-interet="${l.annee}" title="Supprimer ces intérêts">✕</button>` : ""}</td></tr>`).join("");
+  } else if (g.actif.categorie === "pee") {
+    $("dEntete").innerHTML = "<tr><th>Date</th><th>Parts</th><th>Versement</th><th>Abondement</th><th>Prix d'une part</th></tr>";
+    $("dLignes").innerHTML = g.achats.map(a => `<tr><td>${dateFr(a.date)}</td><td>${nb.format(a.quantite)}</td>
+      <td>${eur.format(a.montant)}</td><td>${eur.format(a.abondement || 0)}</td><td>${eur.format((a.montant + (a.abondement || 0)) / a.quantite)}</td></tr>`).join("");
+  } else {
+    $("dEntete").innerHTML = "<tr><th>Date d'achat</th><th>Quantité</th><th>Montant</th><th>Prix unitaire</th></tr>";
+    $("dLignes").innerHTML = g.achats.map(a => `<tr><td>${dateFr(a.date)}</td><td>${nb.format(a.quantite)}</td>
+      <td>${eur.format(a.montant)}</td><td>${eur.format(a.montant / a.quantite)}</td></tr>`).join("");
+  }
 }
 
+$("dLignes").addEventListener("click", e => {
+  const b = e.target.closest("button[data-suppr-interet]");
+  if (!b || !actifOuvert) return;
+  const annee = Number(b.dataset.supprInteret);
+  if (!confirm(`Supprimer les intérêts de ${annee} ?`)) return;
+  donnees.interets[actifOuvert] = (donnees.interets[actifOuvert] || []).filter(i => i.annee !== annee);
+  sauver();
+  afficher();
+  ouvrirDetail(actifOuvert);
+});
+
 async function ouvrirDetail(cle) {
-  const g = trouverActif(cle);
+  const g = calculerActifs().find(x => x.cle === cle);
   if (!g) return;
+  const dejaOuvert = actifOuvert === cle;
   actifOuvert = cle;
   $("detail").hidden = false;
   afficherResume(g);
   $("dNote").textContent = "";
-  $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!dejaOuvert) $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
 
-  // Quantité détenue et montant investi à une date donnée
-  const qteA = d => g.achats.filter(a => a.date <= d).reduce((s, a) => s + a.quantite, 0);
+  const qteA = d => g.achats.filter(a => a.date <= d).reduce((s, a) => s + (a.quantite || 0), 0);
   const invA = d => g.achats.filter(a => a.date <= d).reduce((s, a) => s + a.montant, 0);
   let points = [];
 
-  if (g.actif.type === "crypto") {
+  if (g.mode === "crypto") {
     const debut = g.achats[0].date;
-    const jours = Math.ceil((Date.now() - new Date(debut).getTime()) / 86400000) + 1;
+    const jours = Math.ceil((Date.now() - new Date(debut + "T00:00:00").getTime()) / 86400000) + 1;
     const nbJours = Math.min(Math.max(jours, 2), 365);
-    if (jours > 365) $("dNote").textContent = "La source gratuite des cours ne fournit que les 365 derniers jours.";
-    $("dNote").textContent += " Chargement de l'historique…";
+    const avert = jours > 365 ? "La source gratuite des cours ne fournit que les 365 derniers jours. " : "";
+    $("dNote").textContent = avert + "Chargement de l'historique…";
     try {
       const r = await fetch(`${API}/coins/${encodeURIComponent(g.actif.coinId)}/market_chart?vs_currency=eur&days=${nbJours}`);
       if (!r.ok) throw new Error(r.status);
       const j = await r.json();
       const parJour = {};
       (j.prices || []).forEach(([t, p]) => { parJour[new Date(t).toISOString().slice(0, 10)] = p; });
-      points = Object.entries(parJour)
-        .filter(([d]) => d >= debut)
+      points = Object.entries(parJour).filter(([d]) => d >= debut)
         .map(([d, p]) => ({ date: d, valeur: qteA(d) * p, investi: invA(d) }));
-      $("dNote").textContent = $("dNote").textContent.replace(" Chargement de l'historique…", "");
+      $("dNote").textContent = avert;
     } catch (e) {
       $("dNote").textContent = "Historique indisponible pour le moment (limite de la source gratuite). Réessayez dans une minute.";
     }
-  } else {
-    const pts = seriePrixManuel(cle, g.achats);
+  } else if (g.mode === "prix") {
     const parDate = {};
-    pts.forEach(p => { parDate[p.date] = p.prix; });
-    points = Object.entries(parDate).sort().map(([d, p]) => ({ date: d, valeur: qteA(d) * p, investi: invA(d) }));
-    if (points.length < 2) $("dNote").textContent = "Ajoutez des prix avec « Mettre à jour le prix » pour voir l'évolution.";
+    seriePrix(cle, g.achats).forEach(p => { parDate[p.date] = p.prix; });
+    const dates = Object.keys(parDate).sort();
+    if (dates[dates.length - 1] < aujourdhui()) { parDate[aujourdhui()] = parDate[dates[dates.length - 1]]; dates.push(aujourdhui()); }
+    points = dates.map(d => ({ date: d, valeur: qteA(d) * parDate[d], investi: invA(d) }));
+    if (Object.keys(donnees.prix[cle] || {}).length === 0) $("dNote").textContent = "Ajoutez des prix avec « Mettre à jour le prix » pour voir l'évolution.";
+  } else {
+    const interets = donnees.interets[cle] || [];
+    const intA = d => interets.filter(i => i.annee + "-12-31" <= d).reduce((s, i) => s + i.montant, 0);
+    const dates = [...new Set(g.achats.map(a => a.date).concat(interets.map(i => i.annee + "-12-31"), [aujourdhui()]))].sort();
+    points = dates.map(d => ({ date: d, valeur: invA(d) + intA(d), investi: invA(d) }));
+    if (!interets.length) $("dNote").textContent = "Ajoutez les intérêts de chaque année avec « Ajouter les intérêts au 31/12 ».";
   }
   if (actifOuvert !== cle) return;
-  dessiner(points);
+  dessiner(points, g.mode === "banque");
 }
 
-function dessiner(points) {
+function dessiner(points, escalier) {
   if (graphique) graphique.destroy();
+  graphique = null;
   if (typeof Chart === "undefined") { $("dNote").textContent = "La bibliothèque de graphiques n'a pas pu se charger."; return; }
+  Chart.defaults.color = "#8d96ab";
+  Chart.defaults.borderColor = "rgba(255,255,255,.07)";
   graphique = new Chart($("graph"), {
     type: "line",
     data: {
-      labels: points.map(p => new Date(p.date).toLocaleDateString("fr-FR")),
+      labels: points.map(p => dateFr(p.date)),
       datasets: [
-        { label: "Valeur", data: points.map(p => p.valeur), borderColor: "#2457d6", backgroundColor: "rgba(36,87,214,.08)", fill: true, tension: .2, pointRadius: points.length > 40 ? 0 : 3, borderWidth: 2 },
-        { label: "Montant investi", data: points.map(p => p.investi), borderColor: "#8a93a6", borderDash: [6, 4], stepped: true, pointRadius: 0, borderWidth: 1.5, fill: false }
+        { label: "Valeur", data: points.map(p => p.valeur), borderColor: "#5b8cff", backgroundColor: "rgba(91,140,255,.12)", fill: true, tension: escalier ? 0 : .2, stepped: escalier, pointRadius: points.length > 40 ? 0 : 3, borderWidth: 2 },
+        { label: escalier ? "Montant déposé" : "Montant investi", data: points.map(p => p.investi), borderColor: "#8d96ab", borderDash: [6, 4], stepped: true, pointRadius: 0, borderWidth: 1.5, fill: false }
       ]
     },
     options: {
@@ -507,11 +678,34 @@ $("formPrix").addEventListener("submit", e => {
   e.preventDefault();
   const date = $("pDate").value, prix = parseFloat($("pPrix").value);
   if (!date || !(prix > 0) || !actifOuvert) return;
-  const liste = (donnees.prix[actifOuvert] = (donnees.prix[actifOuvert] || []).filter(p => p.date !== date));
+  const liste = (donnees.prix[actifOuvert] || []).filter(p => p.date !== date);
   liste.push({ date, prix });
   liste.sort((a, b) => a.date.localeCompare(b.date));
+  donnees.prix[actifOuvert] = liste;
   sauver();
   $("dlgPrix").close();
+  afficher();
+  ouvrirDetail(actifOuvert);
+});
+
+// Intérêts
+$("btnInterets").addEventListener("click", () => {
+  $("formInterets").reset();
+  const d = new Date();
+  $("iAnnee").value = d.getMonth() === 11 ? d.getFullYear() : d.getFullYear() - 1;
+  $("dlgInterets").showModal();
+});
+$("annulerInterets").addEventListener("click", () => $("dlgInterets").close());
+$("formInterets").addEventListener("submit", e => {
+  e.preventDefault();
+  const annee = parseInt($("iAnnee").value, 10), montant = parseFloat($("iMontant").value);
+  if (!annee || !(montant >= 0) || !actifOuvert) return;
+  const liste = (donnees.interets[actifOuvert] || []).filter(i => i.annee !== annee);
+  liste.push({ annee, montant });
+  liste.sort((a, b) => a.annee - b.annee);
+  donnees.interets[actifOuvert] = liste;
+  sauver();
+  $("dlgInterets").close();
   afficher();
   ouvrirDetail(actifOuvert);
 });
@@ -533,7 +727,7 @@ $("fichierImport").addEventListener("change", async e => {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.achats)) throw new Error();
     if (!confirm("Remplacer les données actuelles par celles du fichier ?")) return;
-    donnees = { achats: d.achats, prix: d.prix || {} };
+    donnees = migrer(d);
     sauver();
     fermerDetail();
     actualiserCours();

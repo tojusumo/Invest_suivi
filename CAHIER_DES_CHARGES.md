@@ -22,12 +22,22 @@ Quatre indicateurs :
 - **Supprimer un investissement** (choix dans la liste des achats, avec confirmation)
 
 ### 3. Ajout d'un investissement
-Champs :
-- Catégorie : *Crypto* (cours automatique) ou *Autre* (action, ETF, fonds, PEA… prix mis à jour à la main)
-- Actif : recherche par nom pour une crypto (ex. « Solana »), nom libre sinon
-- Date d'achat
-- Quantité
-- Montant payé (€)
+Catégories (v0.1) :
+| Catégorie | Suggestions | Cours | Champs |
+|---|---|---|---|
+| Crypto | Bitcoin, Solana, Dogecoin + recherche de toute autre crypto | Automatique | date, quantité, montant payé |
+| ETF | MSCI World Swap PEA EUR (Trade Republic) | Saisi à la main | date, quantité, montant payé |
+| Actions | Anthropic | Saisi à la main | date, quantité, montant payé |
+| PEE | Vinci | Saisi à la main | date, nombre de parts reçues, versement personnel, abondement employeur |
+| Banque | Livret A, Livret Jeune Mozaïc | — | date, montant déposé ; intérêts saisis au 31 décembre de chaque année |
+| Autre | — | Saisi à la main | date, quantité, montant payé |
+
+Règles :
+- On peut toujours taper un nouveau nom : la liste n'est qu'une suggestion.
+- PEE : le montant investi correspond au versement personnel. L'abondement compte dans le gain.
+- Banque : la valeur correspond aux dépôts plus les intérêts. Le gain correspond aux intérêts.
+
+Affichage : thème sombre ; la liste est regroupée par catégorie, avec un sous-total pour chacune.
 
 ### 4. Liste des investissements
 - Une ligne par actif (les achats successifs d'un même actif sont regroupés) : quantité, investi, valeur, +/- jour, +/- total.
