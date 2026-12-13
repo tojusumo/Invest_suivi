@@ -80,6 +80,7 @@
   <div>
     <span class="maj" id="maj">Cours non chargés</span>
     <button id="btnActualiser" style="margin-left:8px">Actualiser les cours</button>
+    <button id="btnParam" title="Paramètres">⚙ Paramètres</button>
   </div>
 </header>
 
@@ -117,6 +118,7 @@
         <div class="note" id="dResume"></div>
       </div>
       <div class="btns">
+        <button id="btnSymbole" hidden>Cours automatique…</button>
         <button id="btnPrix" hidden>Mettre à jour le prix</button>
         <button id="btnInterets" hidden>Ajouter les intérêts au 31/12</button>
         <button id="btnFermer">Fermer</button>
@@ -156,6 +158,11 @@
       <input id="fNom" type="text" list="listeNoms" autocomplete="off">
       <datalist id="listeNoms"></datalist>
       <span class="aide">Choisissez dans la liste ou tapez un nouveau nom.</span>
+    </div>
+    <div class="champ" id="blocSymbole" hidden>
+      <label for="fSymbole">Symbole boursier (facultatif, pour le cours automatique)</label>
+      <input id="fSymbole" type="text" autocomplete="off" placeholder="ex. ANT pour Anthropic">
+      <span class="aide">Laissez vide pour saisir le prix à la main.</span>
     </div>
     <div class="champ">
       <label for="fDate" id="lblDate">Date d'achat</label>
@@ -213,6 +220,38 @@
   </form>
 </dialog>
 
+<!-- Paramètres -->
+<dialog id="dlgParam">
+  <form class="dlg" id="formParam" method="dialog">
+    <h3>Paramètres</h3>
+    <div class="champ">
+      <label for="cleApi">Clé API Twelve Data (cours des actions)</label>
+      <input id="cleApi" type="text" autocomplete="off" spellcheck="false" placeholder="Collez votre clé ici">
+      <span class="aide">Gratuite : créez un compte sur <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--accent)">twelvedata.com</a>, puis copiez la clé affichée dans votre tableau de bord. La version gratuite couvre les actions et ETF américains (ex. ANT), pas les ETF européens. La clé reste dans ce navigateur et n'est pas incluse dans l'export.</span>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" id="annulerParam">Annuler</button>
+      <button type="submit" class="primary">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Symbole d'un actif -->
+<dialog id="dlgSymbole">
+  <form class="dlg" id="formSymbole" method="dialog">
+    <h3>Cours automatique</h3>
+    <div class="champ">
+      <label for="sSymbole">Symbole boursier</label>
+      <input id="sSymbole" type="text" autocomplete="off" placeholder="ex. ANT">
+      <span class="aide">Laissez vide pour revenir au prix saisi à la main.</span>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" id="annulerSymbole">Annuler</button>
+      <button type="submit" class="primary">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Intérêts -->
 <dialog id="dlgInterets">
   <form class="dlg" id="formInterets" method="dialog">
@@ -242,7 +281,7 @@ const API = "https://api.coingecko.com/api/v3";
 const CATS = {
   crypto: { nom: "Crypto", mode: "crypto" },
   etf:    { nom: "ETF", mode: "prix", noms: ["MSCI World Swap PEA EUR (Trade Republic)"] },
-  action: { nom: "Actions", mode: "prix", noms: ["Anthropic"] },
+  action: { nom: "Actions", mode: "prix", noms: ["Anthropic"], symboles: { "anthropic": "ANT" } },
   pee:    { nom: "PEE", mode: "prix", noms: ["Vinci"], abondement: true },
   banque: { nom: "Banque", mode: "banque", noms: ["Livret A", "Livret Jeune Mozaïc"] },
   autre:  { nom: "Autre", mode: "prix", noms: [] }
@@ -259,9 +298,14 @@ const pct = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDi
 const $ = id => document.getElementById(id);
 
 // ---------- Données ----------
-let donnees = charger();
+let donnees;           // chargé au démarrage (voir en bas)
 let cours = {};
+let coursBourse = {};  // symbole -> { eur, veilleEur, devise, taux }
+let tauxEur = {};      // devise -> taux vers l'euro
 let actifOuvert = null;
+const CLE_API = "invest_suivi_cle_api";
+const API_BOURSE = "https://api.twelvedata.com";
+const lireCleApi = () => { try { return localStorage.getItem(CLE_API) || ""; } catch (e) { return ""; } };
 let graphique = null;
 
 function charger() {
@@ -271,7 +315,7 @@ function charger() {
 }
 // Accepte aussi le format de la première version
 function migrer(d) {
-  if (!d || !Array.isArray(d.achats)) return { achats: [], prix: {}, interets: {} };
+  if (!d || !Array.isArray(d.achats)) return { achats: [], prix: {}, interets: {}, symboles: {} };
   const prix = {};
   Object.entries(d.prix || {}).forEach(([k, v]) => { prix[k.startsWith("m:") ? "autre:" + k.slice(2) : k] = v; });
   const achats = d.achats.map(a => {
@@ -280,7 +324,15 @@ function migrer(d) {
     delete actif.type;
     return { ...a, actif };
   });
-  return { achats, prix, interets: d.interets || {} };
+  const symboles = { ...(d.symboles || {}) };
+  // Symboles connus attribués automatiquement (ex. Anthropic -> ANT)
+  achats.forEach(a => {
+    const def = CATS[a.actif.categorie];
+    const k = cleActif(a.actif);
+    if (def && def.symboles && symboles[k] === undefined && def.symboles[a.actif.nom.trim().toLowerCase()])
+      symboles[k] = def.symboles[a.actif.nom.trim().toLowerCase()];
+  });
+  return { achats, prix, interets: d.interets || {}, symboles };
 }
 function sauver() {
   try { localStorage.setItem(CLE, JSON.stringify(donnees)); }
@@ -321,6 +373,18 @@ function calculerActifs() {
       if (c) {
         g.valeur = g.quantite * c.eur;
         g.varJour = c.var24 != null ? g.valeur - g.valeur / (1 + c.var24 / 100) : 0;
+      }
+    } else if (g.mode === "prix" && donnees.symboles[g.cle]) {
+      // Cours automatique : valeur inconnue tant que le cours n'est pas chargé (repli sur le prix manuel)
+      g.symbole = donnees.symboles[g.cle];
+      const c = coursBourse[g.symbole];
+      if (c) {
+        g.auto = true;
+        g.valeur = g.quantite * c.eur;
+        if (c.veilleEur != null) g.varJour = g.quantite * (c.eur - c.veilleEur);
+      } else {
+        const pts = seriePrix(g.cle, g.achats);
+        g.valeur = g.quantite * pts[pts.length - 1].prix;
       }
     } else if (g.mode === "prix") {
       const pts = seriePrix(g.cle, g.achats);
@@ -389,7 +453,7 @@ function afficher() {
       const cJour = ok.reduce((s, g) => s + g.varJour, 0);
       html += `<tr class="cat"><td>${def.nom}</td>${cellulesChiffres(liste.reduce((s, g) => s + g.investi, 0), cVal, cJour, cVal != null ? cVal - cInv : null, "")}</tr>`;
       liste.forEach(g => {
-        const tag = g.mode === "crypto" ? (g.actif.symbole || "").toUpperCase() : "";
+        const tag = g.mode === "crypto" ? (g.actif.symbole || "").toUpperCase() : (g.symbole || "");
         html += `<tr>
           <td class="indent"><button class="lien" data-cle="${echapper(g.cle)}">${echapper(g.actif.nom)}</button>${tag ? `<span class="tag">${echapper(tag)}</span>` : ""}</td>
           ${cellulesChiffres(g.investi, g.valeur, g.varJour, g.varTotal, g.mode === "banque" ? "–" : nb.format(g.quantite))}
@@ -411,19 +475,62 @@ $("liste").addEventListener("click", e => {
 });
 
 // ---------- Cours crypto ----------
-async function actualiserCours() {
+async function appelBourse(chemin) {
+  const sep = chemin.includes("?") ? "&" : "?";
+  const r = await fetch(`${API_BOURSE}/${chemin}${sep}apikey=${encodeURIComponent(lireCleApi())}`);
+  const j = await r.json();
+  if (!r.ok || j.status === "error") throw new Error(j.message || r.status);
+  return j;
+}
+async function tauxVersEur(devise) {
+  if (!devise || devise.toUpperCase() === "EUR") return 1;
+  devise = devise.toUpperCase();
+  if (tauxEur[devise] == null) {
+    const j = await appelBourse(`exchange_rate?symbol=${encodeURIComponent(devise + "/EUR")}`);
+    tauxEur[devise] = parseFloat(j.rate);
+  }
+  return tauxEur[devise];
+}
+
+async function actualiserCoursCrypto() {
   const ids = [...new Set(donnees.achats.filter(a => a.actif.categorie === "crypto").map(a => a.actif.coinId))];
-  if (!ids.length) { $("maj").textContent = ""; afficher(); return; }
-  $("maj").textContent = "Chargement des cours…";
+  if (!ids.length) return null;
   try {
     const r = await fetch(`${API}/simple/price?ids=${encodeURIComponent(ids.join(","))}&vs_currencies=eur&include_24hr_change=true`);
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     ids.forEach(id => { if (j[id]) cours[id] = { eur: j[id].eur, var24: j[id].eur_24h_change }; });
-    $("maj").textContent = "Cours crypto mis à jour à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  } catch (e) {
-    $("maj").textContent = "Cours indisponibles (réessayez dans une minute)";
+    return "crypto ✓";
+  } catch (e) { return "crypto indisponibles"; }
+}
+
+async function actualiserCoursBourse() {
+  const utilises = new Set(donnees.achats.map(a => cleActif(a.actif)));
+  const symboles = [...new Set(Object.entries(donnees.symboles).filter(([k, s]) => s && utilises.has(k)).map(([, s]) => s))];
+  if (!symboles.length) return null;
+  if (!lireCleApi()) return "actions : ajoutez une clé API dans ⚙ Paramètres";
+  tauxEur = {};
+  const erreurs = [];
+  for (const s of symboles) {
+    try {
+      const q = await appelBourse(`quote?symbol=${encodeURIComponent(s)}`);
+      const taux = await tauxVersEur(q.currency);
+      const prixActuel = parseFloat(q.close);
+      const veille = parseFloat(q.previous_close);
+      if (!(prixActuel > 0)) throw new Error("cours vide");
+      coursBourse[s] = { eur: prixActuel * taux, veilleEur: veille > 0 ? veille * taux : null, devise: q.currency, taux };
+    } catch (e) { erreurs.push(`${s} (${e.message})`); }
   }
+  return erreurs.length ? "actions indisponibles : " + erreurs.join(", ") : "actions ✓";
+}
+
+async function actualiserCours() {
+  $("maj").textContent = "Chargement des cours…";
+  const [a, b] = await Promise.all([actualiserCoursCrypto(), actualiserCoursBourse()]);
+  const etats = [a, b].filter(Boolean);
+  $("maj").textContent = etats.length
+    ? "Cours à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + " — " + etats.join(" · ")
+    : "";
   afficher();
 }
 $("btnActualiser").addEventListener("click", actualiserCours);
@@ -450,6 +557,8 @@ function basculerCategorie() {
   $("blocNom").hidden = def.mode === "crypto";
   $("blocQte").hidden = def.mode === "banque";
   $("blocAbond").hidden = !def.abondement;
+  $("blocSymbole").hidden = def.mode !== "prix";
+  $("fSymbole").value = "";
   $("lblNom").textContent = def.mode === "banque" ? "Livret / compte" : "Nom";
   $("lblDate").textContent = def.mode === "banque" ? "Date du dépôt" : "Date d'achat";
   $("lblMontant").textContent = def.mode === "banque" ? "Montant déposé (€)" : def.abondement ? "Montant versé par vous (€)" : "Montant payé (€)";
@@ -473,6 +582,13 @@ $("btnAjouter").addEventListener("click", () => {
 });
 $("annulerAjout").addEventListener("click", () => $("dlgAjout").close());
 $("fCategorie").addEventListener("change", basculerCategorie);
+// Propose le symbole connu quand on choisit un nom (ex. Anthropic -> ANT)
+$("fNom").addEventListener("input", () => {
+  const cat = $("fCategorie").value, def = CATS[cat], nom = $("fNom").value.trim().toLowerCase();
+  if (def.mode !== "prix") return;
+  const connu = donnees.symboles[cat + ":" + nom] || (def.symboles && def.symboles[nom]);
+  if (connu) $("fSymbole").value = connu;
+});
 $("fRecherche").addEventListener("input", () => {
   clearTimeout(minuteur);
   const q = $("fRecherche").value.trim();
@@ -513,9 +629,11 @@ $("formAjout").addEventListener("submit", e => {
   if (def.mode !== "banque") achat.quantite = quantite;
   if (def.abondement) achat.abondement = abondement;
   donnees.achats.push(achat);
+  const symbole = def.mode === "prix" ? $("fSymbole").value.trim().toUpperCase() : "";
+  if (symbole) donnees.symboles[cleActif(actif)] = symbole;
   sauver();
   $("dlgAjout").close();
-  if (def.mode === "crypto" && !cours[actif.coinId]) actualiserCours(); else afficher();
+  if ((def.mode === "crypto" && !cours[actif.coinId]) || (symbole && !coursBourse[symbole])) actualiserCours(); else afficher();
 });
 
 // ---------- Suppression ----------
@@ -538,7 +656,7 @@ $("validerSuppr").addEventListener("click", () => {
   if (!confirm(`Supprimer ${ids.length} ligne(s) ? Cette action est définitive.`)) return;
   donnees.achats = donnees.achats.filter(a => !ids.includes(a.id));
   const restants = new Set(donnees.achats.map(a => cleActif(a.actif)));
-  ["prix", "interets"].forEach(t => Object.keys(donnees[t]).forEach(k => { if (!restants.has(k)) delete donnees[t][k]; }));
+  ["prix", "interets", "symboles"].forEach(t => Object.keys(donnees[t]).forEach(k => { if (!restants.has(k)) delete donnees[t][k]; }));
   sauver();
   $("dlgSuppr").close();
   afficher();
@@ -554,7 +672,9 @@ function afficherResume(g) {
   if (g.interets > 0) r += ` · intérêts ${eur.format(g.interets)}`;
   if (g.valeur != null) r += ` · valeur ${eur.format(g.valeur)} · <span class="${signe(g.varTotal)}">${plus(g.varTotal)}</span>`;
   $("dResume").innerHTML = r;
-  $("btnPrix").hidden = g.mode !== "prix";
+  $("btnPrix").hidden = g.mode !== "prix" || !!g.symbole;
+  $("btnSymbole").hidden = g.mode !== "prix";
+  $("btnSymbole").textContent = g.symbole ? `Cours automatique : ${g.symbole}` : "Cours automatique…";
   $("btnInterets").hidden = g.mode !== "banque";
 
   if (g.mode === "banque") {
@@ -617,6 +737,25 @@ async function ouvrirDetail(cle) {
       $("dNote").textContent = avert;
     } catch (e) {
       $("dNote").textContent = "Historique indisponible pour le moment (limite de la source gratuite). Réessayez dans une minute.";
+    }
+  } else if (g.mode === "prix" && g.symbole) {
+    const debut = g.achats[0].date;
+    if (!lireCleApi()) {
+      $("dNote").textContent = "Ajoutez une clé API dans ⚙ Paramètres pour afficher l'historique de " + g.symbole + ".";
+    } else {
+      $("dNote").textContent = "Chargement de l'historique…";
+      try {
+        const j = await appelBourse(`time_series?symbol=${encodeURIComponent(g.symbole)}&interval=1day&start_date=${debut}&outputsize=5000`);
+        const taux = await tauxVersEur(j.meta && j.meta.currency);
+        points = (j.values || []).map(v => ({ d: v.datetime.slice(0, 10), p: parseFloat(v.close) * taux }))
+          .filter(v => v.d >= debut && v.p > 0)
+          .sort((x, y) => x.d.localeCompare(y.d))
+          .map(v => ({ date: v.d, valeur: qteA(v.d) * v.p, investi: invA(v.d) }));
+        const devise = j.meta && j.meta.currency && j.meta.currency !== "EUR" ? ` Cours en ${j.meta.currency} convertis en euros au taux du jour.` : "";
+        $("dNote").textContent = (points.length ? "" : "Pas encore d'historique pour cette période.") + devise;
+      } catch (e) {
+        $("dNote").textContent = `Historique indisponible (${e.message}). La version gratuite permet 8 requêtes par minute : réessayez dans une minute.`;
+      }
     }
   } else if (g.mode === "prix") {
     const parDate = {};
@@ -688,6 +827,32 @@ $("formPrix").addEventListener("submit", e => {
   ouvrirDetail(actifOuvert);
 });
 
+// Paramètres
+$("btnParam").addEventListener("click", () => { $("cleApi").value = lireCleApi(); $("dlgParam").showModal(); });
+$("annulerParam").addEventListener("click", () => $("dlgParam").close());
+$("formParam").addEventListener("submit", e => {
+  e.preventDefault();
+  try { localStorage.setItem(CLE_API, $("cleApi").value.trim()); } catch (err) {}
+  $("dlgParam").close();
+  actualiserCours();
+});
+
+// Symbole boursier d'un actif
+$("btnSymbole").addEventListener("click", () => {
+  $("sSymbole").value = donnees.symboles[actifOuvert] || "";
+  $("dlgSymbole").showModal();
+});
+$("annulerSymbole").addEventListener("click", () => $("dlgSymbole").close());
+$("formSymbole").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!actifOuvert) return;
+  const s = $("sSymbole").value.trim().toUpperCase();
+  if (s) donnees.symboles[actifOuvert] = s; else donnees.symboles[actifOuvert] = "";
+  sauver();
+  $("dlgSymbole").close();
+  actualiserCours().then(() => actifOuvert && ouvrirDetail(actifOuvert));
+});
+
 // Intérêts
 $("btnInterets").addEventListener("click", () => {
   $("formInterets").reset();
@@ -737,6 +902,7 @@ $("fichierImport").addEventListener("change", async e => {
 });
 
 // ---------- Démarrage ----------
+donnees = charger();
 afficher();
 actualiserCours();
 </script>

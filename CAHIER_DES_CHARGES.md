@@ -44,6 +44,8 @@ Affichage : thème sombre ; la liste est regroupée par catégorie, avec un sous
 - Un clic sur le nom de l'actif affiche sa **courbe** : valeur de la position et montant investi dans le temps, ainsi que la liste de ses achats.
 
 ### 5. Source des cours
+- Actions et ETF cotés aux États-Unis (ex. Anthropic, symbole ANT, au Nasdaq) : cours automatique via l'API Twelve Data. Il faut une clé gratuite, saisie dans ⚙ Paramètres et gardée dans le navigateur, et un symbole boursier pour l'actif. Les cours en dollars sont convertis en euros.
+- Les ETF européens (Euronext) ne sont pas couverts par la version gratuite de Twelve Data : leur prix reste saisi à la main.
 - Crypto : API publique CoinGecko (gratuite, sans clé). L'historique est limité aux 365 derniers jours.
 - Autres actifs : prix saisi à la main (bouton « Mettre à jour le prix » sur la fiche de l'actif). Chaque saisie ajoute un point à la courbe.
 
