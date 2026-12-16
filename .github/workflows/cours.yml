@@ -1,0 +1,46 @@
+name: Mise à jour des cours
+
+on:
+  schedule:
+    # Toutes les heures en semaine, de 8 h à 22 h (heure de Paris en hiver). Horaires en UTC.
+    - cron: "23 7-21 * * 1-5"
+    # Une fois par semaine : maintient la tâche active (GitHub suspend les tâches planifiées
+    # d'un dépôt public sans activité pendant 60 jours).
+    - cron: "41 9 * * 0"
+  workflow_dispatch:   # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cours
+  cancel-in-progress: false
+
+jobs:
+  cours:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances
+        run: pip install --quiet requests cryptography
+
+      - name: Récupérer et chiffrer les cours
+        env:
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          PHRASE: ${{ secrets.PHRASE }}
+        run: python scripts/cours.py
+
+      - name: Maintenir la tâche active
+        if: github.event.schedule == '41 9 * * 0'
+        run: |
+          date -u +%Y-%m-%dT%H:%MZ > .github/derniere_execution.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/derniere_execution.txt
+          git commit -m "Maintien de la mise à jour automatique des cours" && git push || echo "Rien à enregistrer"

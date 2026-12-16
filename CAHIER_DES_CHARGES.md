@@ -60,3 +60,10 @@ Affichage : thème sombre ; la liste est regroupée par catégorie, avec un sous
 - Les données (et la clé API) sont chiffrées dans le navigateur (AES-256-GCM, clé tirée d'une phrase secrète) puis stockées dans un Gist GitHub privé du compte.
 - Chaque appareil a besoin du même jeton GitHub (droit « gist » uniquement) et de la même phrase secrète, saisis une fois dans ⚙ Paramètres.
 - Chaque modification est envoyée automatiquement. La dernière version est récupérée à l'ouverture du site et au retour sur l'onglet. En cas de conflit, la modification la plus récente l'emporte.
+
+### 7. Cours automatiques de tous les actifs cotés (v0.4)
+- Une tâche GitHub Actions (« Mise à jour des cours », `scripts/cours.py`) tourne toutes les heures en semaine.
+- Elle lit les symboles dans le Gist chiffré, récupère le cours, la clôture de la veille et l'historique (Yahoo Finance : actions, ETF, toutes places), convertit en euros, chiffre le résultat avec la même phrase secrète et l'écrit dans le Gist (`invest_suivi_cours.json`).
+- Secrets du dépôt : `GIST_TOKEN` (jeton « gist ») et `PHRASE` (phrase secrète). Aucun cours ni symbole n'est publié en clair.
+- Symboles par défaut : Anthropic → `ANT`, MSCI World Swap PEA EUR → `WPEA.PA`.
+- Restent manuels : les fonds d'épargne salariale (PEE) et les livrets, qui n'ont pas de cotation publique.

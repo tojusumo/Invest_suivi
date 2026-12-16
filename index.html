@@ -162,8 +162,8 @@
     </div>
     <div class="champ" id="blocSymbole" hidden>
       <label for="fSymbole">Symbole boursier (facultatif, pour le cours automatique)</label>
-      <input id="fSymbole" type="text" autocomplete="off" placeholder="ex. ANT pour Anthropic">
-      <span class="aide">Laissez vide pour saisir le prix à la main.</span>
+      <input id="fSymbole" type="text" autocomplete="off" placeholder="ex. ANT, WPEA.PA, VIE.PA">
+      <span class="aide">Symbole Yahoo Finance : tel quel pour les États-Unis (ANT), avec « .PA » pour Paris (WPEA.PA), « .DE » pour Francfort, « .AS » pour Amsterdam. Laissez vide pour saisir le prix à la main.</span>
     </div>
     <div class="champ">
       <label for="fDate" id="lblDate">Date d'achat</label>
@@ -226,7 +226,7 @@
   <form class="dlg" id="formParam" method="dialog">
     <h3>Paramètres</h3>
     <div class="champ">
-      <label for="cleApi">Clé API Twelve Data (cours des actions)</label>
+      <label for="cleApi">Clé API Twelve Data (facultative : les cours sont désormais récupérés automatiquement par GitHub)</label>
       <input id="cleApi" type="text" autocomplete="off" spellcheck="false" placeholder="Collez votre clé ici">
       <span class="aide">Elle est synchronisée avec vos autres appareils si la synchronisation est activée. Gratuite : créez un compte sur <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--accent)">twelvedata.com</a>, puis copiez la clé affichée dans votre tableau de bord. La version gratuite couvre les actions et ETF américains (ex. ANT), pas les ETF européens. La clé n'est pas incluse dans l'export.</span>
     </div>
@@ -266,8 +266,8 @@
     <h3>Cours automatique</h3>
     <div class="champ">
       <label for="sSymbole">Symbole boursier</label>
-      <input id="sSymbole" type="text" autocomplete="off" placeholder="ex. ANT">
-      <span class="aide">Laissez vide pour revenir au prix saisi à la main.</span>
+      <input id="sSymbole" type="text" autocomplete="off" placeholder="ex. ANT, WPEA.PA">
+      <span class="aide">Symbole Yahoo Finance (« .PA » pour Paris). Le cours arrive à la prochaine mise à jour automatique (toutes les heures en semaine). Laissez vide pour revenir au prix saisi à la main.</span>
     </div>
     <div class="dlg-actions">
       <button type="button" id="annulerSymbole">Annuler</button>
@@ -304,7 +304,7 @@ const API = "https://api.coingecko.com/api/v3";
 // Catégories : mode "crypto" (cours auto), "prix" (prix saisi à la main), "banque" (dépôts + intérêts)
 const CATS = {
   crypto: { nom: "Crypto", mode: "crypto" },
-  etf:    { nom: "ETF", mode: "prix", noms: ["MSCI World Swap PEA EUR (Trade Republic)"] },
+  etf:    { nom: "ETF", mode: "prix", noms: ["MSCI World Swap PEA EUR (Trade Republic)"], symboles: { "msci world swap pea eur (trade republic)": "WPEA.PA" } },
   action: { nom: "Actions", mode: "prix", noms: ["Anthropic"], symboles: { "anthropic": "ANT" } },
   pee:    { nom: "PEE", mode: "prix", noms: ["Vinci"], abondement: true },
   banque: { nom: "Banque", mode: "banque", noms: ["Livret A", "Livret Jeune Mozaïc"] },
@@ -369,6 +369,9 @@ function sauver(envoyer = true) {
 // ---------- Synchronisation (Gist GitHub privé, contenu chiffré) ----------
 const CLE_SYNC = "invest_suivi_sync";
 const FICHIER_GIST = "invest_suivi.json";
+const FICHIER_COURS = "invest_suivi_cours.json";   // écrit par la tâche GitHub « Mise à jour des cours »
+const CLE_COURS_AUTO = "invest_suivi_cours_auto";
+let coursAuto = (() => { try { return JSON.parse(localStorage.getItem(CLE_COURS_AUTO)) || null; } catch (e) { return null; } })();
 const DESC_GIST = "Invest_suivi — données chiffrées";
 let minuteurEnvoi = null;
 const lireSync = () => { try { return JSON.parse(localStorage.getItem(CLE_SYNC)) || null; } catch (e) { return null; } };
@@ -419,12 +422,24 @@ async function trouverGist(token) {
   }
   return null;
 }
-async function lireDistant(s) {
-  const g = await github(s.token, "/gists/" + s.gistId);
-  const f = g.files && g.files[FICHIER_GIST];
+async function lireFichierGist(g, nom, s) {
+  const f = g.files && g.files[nom];
   if (!f) return null;
   const texte = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
   return dechiffrer(texte, s.phrase);
+}
+// Lit les données ; en passant, récupère aussi les cours calculés par la tâche GitHub
+async function lireDistant(s) {
+  const g = await github(s.token, "/gists/" + s.gistId);
+  const d = await lireFichierGist(g, FICHIER_GIST, s);
+  try {
+    const c = await lireFichierGist(g, FICHIER_COURS, s);
+    if (c && c.cours) {
+      coursAuto = c;
+      try { localStorage.setItem(CLE_COURS_AUTO, JSON.stringify(c)); } catch (e) {}
+    }
+  } catch (e) { /* fichier de cours absent ou illisible : on garde le dernier connu */ }
+  return d;
 }
 const contenuAEnvoyer = () => ({ donnees, cleApi: lireCleApi() });
 async function envoyer(s) {
@@ -457,7 +472,7 @@ async function synchroniser() {
   etatSync("synchronisation…");
   try {
     const d = await lireDistant(s);
-    if (d && (d.donnees.majLe || 0) > (donnees.majLe || 0)) { appliquerDistant(d); await actualiserCours(); }
+    if (d && (d.donnees.majLe || 0) > (donnees.majLe || 0)) appliquerDistant(d);
     else if (!d || (d.donnees.majLe || 0) < (donnees.majLe || 0)) await envoyer(s);
     etatSync("synchronisé à " + heure());
   } catch (e) {
@@ -634,10 +649,19 @@ async function actualiserCoursBourse() {
   const utilises = new Set(donnees.achats.map(a => cleActif(a.actif)));
   const symboles = [...new Set(Object.entries(donnees.symboles).filter(([k, s]) => s && utilises.has(k)).map(([, s]) => s))];
   if (!symboles.length) return null;
-  if (!lireCleApi()) return "actions : ajoutez une clé API dans ⚙ Paramètres";
+  const erreurs = [], enAttente = [];
+  // 1) Cours calculés par la tâche GitHub (toutes les heures en semaine)
+  const restants = [];
+  symboles.forEach(s => {
+    const c = coursAuto && coursAuto.cours && coursAuto.cours[s];
+    if (c) coursBourse[s] = { eur: c.eur, veilleEur: c.veilleEur, devise: c.devise, auto: true };
+    else restants.push(s);
+  });
+  // 2) À défaut, clé Twelve Data (facultative, marchés américains uniquement)
   tauxEur = {};
-  const erreurs = [];
-  for (const s of symboles) {
+  for (const s of restants) {
+    const erreurTache = coursAuto && coursAuto.erreurs && coursAuto.erreurs[s];
+    if (!lireCleApi()) { (erreurTache ? erreurs : enAttente).push(erreurTache ? `${s} (${erreurTache})` : s); continue; }
     try {
       const q = await appelBourse(`quote?symbol=${encodeURIComponent(s)}`);
       const taux = await tauxVersEur(q.currency);
@@ -647,7 +671,13 @@ async function actualiserCoursBourse() {
       coursBourse[s] = { eur: prixActuel * taux, veilleEur: veille > 0 ? veille * taux : null, devise: q.currency, taux };
     } catch (e) { erreurs.push(`${s} (${e.message})`); }
   }
-  return erreurs.length ? "actions indisponibles : " + erreurs.join(", ") : "actions ✓";
+  const etats = [];
+  const quand = coursAuto && coursAuto.majLe
+    ? " (" + new Date(coursAuto.majLe).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) + ")" : "";
+  if (symboles.length > erreurs.length + enAttente.length) etats.push("bourse ✓" + quand);
+  if (enAttente.length) etats.push("en attente de la prochaine mise à jour : " + enAttente.join(", "));
+  if (erreurs.length) etats.push("indisponibles : " + erreurs.join(", "));
+  return etats.join(" · ");
 }
 
 async function actualiserCours() {
@@ -659,7 +689,7 @@ async function actualiserCours() {
     : "";
   afficher();
 }
-$("btnActualiser").addEventListener("click", actualiserCours);
+$("btnActualiser").addEventListener("click", () => synchroniser().then(actualiserCours));
 
 // ---------- Ajout ----------
 $("fCategorie").innerHTML = Object.entries(CATS).map(([k, d]) => `<option value="${k}">${d.nom}</option>`).join("");
@@ -864,10 +894,23 @@ async function ouvrirDetail(cle) {
     } catch (e) {
       $("dNote").textContent = "Historique indisponible pour le moment (limite de la source gratuite). Réessayez dans une minute.";
     }
+  } else if (g.mode === "prix" && g.symbole && coursAuto && coursAuto.cours && coursAuto.cours[g.symbole]) {
+    // Historique fourni par la tâche GitHub (déjà converti en euros)
+    const c = coursAuto.cours[g.symbole];
+    const debut = g.achats[0].date;
+    const parDate = {};
+    (c.historique || []).forEach(([d, p]) => { if (d >= debut) parDate[d] = p; });
+    parDate[c.date && c.date > aujourdhui() ? aujourdhui() : (c.date || aujourdhui())] = c.eur;
+    points = Object.keys(parDate).sort().map(d => ({ date: d, valeur: qteA(d) * parDate[d], investi: invA(d) }));
+    $("dNote").textContent = `${c.nom || g.symbole} · cours mis à jour automatiquement toutes les heures en semaine` +
+      (c.devise && c.devise !== "EUR" ? ` · cotation en ${c.devise} convertie en euros` : "") + ".";
   } else if (g.mode === "prix" && g.symbole) {
     const debut = g.achats[0].date;
     if (!lireCleApi()) {
-      $("dNote").textContent = "Ajoutez une clé API dans ⚙ Paramètres pour afficher l'historique de " + g.symbole + ".";
+      const err = coursAuto && coursAuto.erreurs && coursAuto.erreurs[g.symbole];
+      $("dNote").textContent = err
+        ? `La mise à jour automatique n'a pas trouvé le cours de ${g.symbole} (${err}). Vérifiez le symbole avec « Cours automatique ».`
+        : `Le cours de ${g.symbole} apparaîtra après la prochaine mise à jour automatique (toutes les heures en semaine).`;
     } else {
       $("dNote").textContent = "Chargement de l'historique…";
       try {
@@ -1021,7 +1064,7 @@ $("btnDesactiverSync").addEventListener("click", () => {
 });
 $("btnSyncMaintenant").addEventListener("click", synchroniser);
 // Récupère les modifications faites ailleurs quand on revient sur l'onglet
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && lireSync()) synchroniser(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && lireSync()) synchroniser().then(actualiserCours); });
 
 // Symbole boursier d'un actif
 $("btnSymbole").addEventListener("click", () => {
@@ -1090,7 +1133,7 @@ $("fichierImport").addEventListener("change", async e => {
 // ---------- Démarrage ----------
 donnees = charger();
 afficher();
-actualiserCours().then(synchroniser);
+synchroniser().then(actualiserCours);
 </script>
 </body>
 </html>
