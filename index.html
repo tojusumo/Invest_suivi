@@ -661,7 +661,8 @@ async function actualiserCoursBourse() {
   tauxEur = {};
   for (const s of restants) {
     const erreurTache = coursAuto && coursAuto.erreurs && coursAuto.erreurs[s];
-    if (!lireCleApi()) { (erreurTache ? erreurs : enAttente).push(erreurTache ? `${s} (${erreurTache})` : s); continue; }
+    // Twelve Data (gratuit) ne couvre que les États-Unis : les symboles avec un suffixe (.PA, .DE…) attendent la tâche GitHub
+    if (!lireCleApi() || s.includes(".")) { (erreurTache ? erreurs : enAttente).push(erreurTache ? `${s} (${erreurTache})` : s); continue; }
     try {
       const q = await appelBourse(`quote?symbol=${encodeURIComponent(s)}`);
       const taux = await tauxVersEur(q.currency);
